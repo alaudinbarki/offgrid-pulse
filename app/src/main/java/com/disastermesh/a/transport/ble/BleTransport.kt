@@ -35,9 +35,9 @@ import java.util.UUID
 class BleTransport(private val context: Context) : Transport {
 
     companion object {
-        val SERVICE_UUID: UUID = UUID.fromString("7a1e9e00-0001-4a7a-8b1e-0ffgridpulse0")
-        val WRITE_CHARACTERISTIC_UUID: UUID = UUID.fromString("7a1e9e00-0002-4a7a-8b1e-0ffgridpulse0")
-        val NOTIFY_CHARACTERISTIC_UUID: UUID = UUID.fromString("7a1e9e00-0003-4a7a-8b1e-0ffgridpulse0")
+        val SERVICE_UUID: UUID = UUID.fromString("7a1e9e00-0001-4a7a-8b1e-aa1c3a000000")
+        val WRITE_CHARACTERISTIC_UUID: UUID = UUID.fromString("7a1e9e00-0002-4a7a-8b1e-aa1c3a000000")
+        val NOTIFY_CHARACTERISTIC_UUID: UUID = UUID.fromString("7a1e9e00-0003-4a7a-8b1e-aa1c3a000000")
 
         private const val SCAN_WINDOW_MS = 4_000L
         private const val SCAN_REST_MS = 16_000L
