@@ -62,4 +62,14 @@ object CryptoPrimitives {
         generator.generateBytes(output, 0, outputLen)
         return output
     }
+
+    /** Raw SHA-256, needed by Noise's own HASH()/MixHash() — not in Task 1's original
+     * list, added here since Task 2 needs it too and it's the same lightweight primitive family. */
+    fun sha256(data: ByteArray): ByteArray {
+        val digest = org.bouncycastle.crypto.digests.SHA256Digest()
+        digest.update(data, 0, data.size)
+        val output = ByteArray(digest.digestSize)
+        digest.doFinal(output, 0)
+        return output
+    }
 }
