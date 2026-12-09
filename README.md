@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img alt="License: Unlicense" src="https://img.shields.io/badge/license-Unlicense-blue.svg"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
   <img alt="Platform: Android" src="https://img.shields.io/badge/platform-Android-3ddc84.svg">
   <img alt="Status: in development" src="https://img.shields.io/badge/status-in%20development-orange.svg">
   <a href="CONTRIBUTING.md"><img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg"></a>
@@ -156,5 +156,5 @@ tools should be inspectable by anyone who has to trust their life to them.
 
 ## License
 
-Released into the public domain under [The Unlicense](LICENSE) — use it,
+Released under the [MIT License](LICENSE) — use it,
 fork it, ship it, no attribution required.
