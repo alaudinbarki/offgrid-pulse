@@ -111,17 +111,30 @@ app/src/main/java/com/disastermesh/a/
 
 ## Status / roadmap
 
-- [ ] Crypto primitives + Noise handshake (Tasks 1-2)
-- [ ] Wire protocol + mesh router + message store (Tasks 3-5)
-- [ ] BLE transport (Task 6)
-- [ ] Wi-Fi Direct transport (Task 7)
-- [ ] Channels, SOS beacon, delivery receipts (Tasks 8-10)
-- [ ] Foreground service + battery/memory profiling (Task 11)
-- [ ] UI (Task 12)
-- [ ] Wi-Fi Aware transport, preferred over Wi-Fi Direct for discovery (Task 13)
-- [ ] Ultrasonic discovery handshake (Task 14)
+- [x] Crypto primitives + Noise handshake (Tasks 1-2)
+- [x] Wire protocol + mesh router + message store (Tasks 3-5)
+- [x] BLE transport (Task 6)
+- [x] Wi-Fi Direct transport (Task 7)
+- [x] Channels, SOS beacon, delivery receipts (Tasks 8-10)
+- [x] Foreground service + battery/memory profiling (Task 11)
+- [x] UI (Task 12)
+- [x] Wi-Fi Aware transport, preferred over Wi-Fi Direct for discovery (Task 13)
+- [x] Ultrasonic discovery handshake (Task 14)
+- [x] Noise sessions and channel encryption actually wired into the live send/receive path (post-review follow-up)
 
-Follow progress in the [implementation plan](docs/superpowers/plans/2026-12-09-app-a-ble-wifi-mesh.md) and open issues.
+All 14 planned tasks are implemented and covered by passing tests
+(`./gradlew test` — 54/54). Known limits, not oversights: no Android
+emulator/device is available in this project's build environment, so
+every Android-API-dependent file (BLE, Wi-Fi Direct, Wi-Fi Aware,
+ultrasonic audio, the foreground service, the Compose UI) compiles
+clean against the real platform APIs but has not been run on a real
+device yet — that's the next thing anyone picking this up should do.
+Encryption covers direct-neighbor 1:1 messages and channel
+broadcasts; a Noise session spanning multiple relay hops between
+devices that are never directly connected is not attempted (relays
+only ever forward ciphertext they can't read).
+
+Follow the [implementation plan](docs/superpowers/plans/2026-12-09-app-a-ble-wifi-mesh.md) for task-by-task detail, and open issues for anything found running it on real hardware.
 
 ## Related apps
 
