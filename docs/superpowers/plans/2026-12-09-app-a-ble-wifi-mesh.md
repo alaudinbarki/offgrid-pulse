@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build an Android app that lets two or more phones exchange end-to-end encrypted text (1:1, broadcast channels, SOS beacons) over BLE and Wi-Fi Direct/Aware with no internet, no accounts, and no central server, with low CPU/RAM/battery footprint suitable for a multi-day outage.
+**Goal:** Build an Android app that lets two or more phones exchange end-to-end encrypted text (1:1, broadcast channels, SOS beacons) over BLE, Wi-Fi Direct, and Wi-Fi Aware, with an optional ultrasonic discovery handshake for first contact, with no internet, no accounts, and no central server, with low CPU/RAM/battery footprint suitable for a multi-day outage.
 
-**Architecture:** A transport-agnostic mesh router sits between two radio transports (BLE GATT dual-role, Wi-Fi Direct/Aware) and a Noise-Protocol crypto layer. The router deduplicates, decrements TTL, and relays messages; a bounded on-device store holds undelivered messages for store-and-forward; a foreground service drives duty-cycled scanning so the app survives for days on battery. Compose UI sits on top, driven by the router's message/peer state.
+**Architecture:** A transport-agnostic mesh router sits between three radio transports (BLE GATT dual-role, Wi-Fi Direct, Wi-Fi Aware/NAN) and a Noise-Protocol crypto layer, plus an ultrasonic audio transport used only for a short discovery beacon. The router deduplicates, decrements TTL, and relays messages; a bounded on-device store holds undelivered messages for store-and-forward; a foreground service drives duty-cycled scanning so the app survives for days on battery. Transport preference for discovery/small messages is Wi-Fi Aware first (lowest power), falling back to Wi-Fi Direct for large payloads, with BLE always active as the universal fallback. Compose UI sits on top, driven by the router's message/peer state.
 
 **Tech Stack:** Kotlin, Android Jetpack Compose, Android BLE (`BluetoothGatt`/`BluetoothLeAdvertiser`) and Wi-Fi Direct (`WifiP2pManager`) APIs, BouncyCastle (`org.bouncycastle`) for X25519/ChaCha20-Poly1305/SHA-256 primitives, Room or a hand-rolled bounded store for persistence, JUnit + Robolectric/instrumented tests.
 
@@ -27,9 +27,14 @@
   oldest/delivered messages, event-driven service (no polling loops),
   lightweight crypto primitives only.
 - Platform: native Kotlin, Android only for this app (no iOS).
-- Transports: BLE is the universal always-available fallback; Wi-Fi Direct
-  (or Wi-Fi Aware where the device supports it) is a higher-throughput
-  secondary transport chosen automatically per-peer.
+- Transports: BLE is the universal always-available fallback. Wi-Fi Aware
+  (NAN) is preferred for peer discovery and small messages (lower power
+  than Wi-Fi Direct's group-formation handshake); Wi-Fi Direct is used only
+  when a payload is large enough that its higher throughput matters.
+  Ultrasonic audio is used only as a short, zero-permission discovery
+  handshake (device identity + public key fingerprint) when BLE/Wi-Fi
+  haven't yet found a peer — never as a message-carrying channel, since its
+  throughput (10-100 bps) is far too low for that.
 - Every app build must pass a battery-drain and memory-profile check
   before being called done, not just a functional test (Task 12, Step 5).
 
@@ -69,9 +74,11 @@ app/src/main/java/com/disastermesh/a/
     MeshRouter.kt              # dedupe, TTL decrement, relay decision
     MessageStore.kt            # bounded store-and-forward queue, pruning
   transport/
-    Transport.kt               # common interface both transports implement
+    Transport.kt               # common interface all transports implement
     ble/BleTransport.kt        # GATT central+peripheral, duty-cycled scan, fragmentation
     wifidirect/WifiDirectTransport.kt
+    wifiaware/WifiAwareTransport.kt   # NAN discovery + small-message path, preferred over Direct
+    ultrasonic/UltrasonicHandshakeTransport.kt  # discovery-only chirp, never carries messages
   channel/
     ChannelKeyDerivation.kt    # passphrase -> symmetric key (HKDF)
   sos/
@@ -777,4 +784,167 @@ Expected: PASS
 ```bash
 git add app/src/main/java/com/disastermesh/a/ui/ app/src/androidTest/java/com/disastermesh/a/ui/
 git commit -m "feat: add peer list, chat, channel, SOS, and message status UI"
+```
+
+---
+
+### Task 13: Wi-Fi Aware (NAN) transport, preferred over Wi-Fi Direct for discovery/small messages
+
+**Files:**
+- Create: `app/src/main/java/com/disastermesh/a/transport/wifiaware/WifiAwareTransport.kt`
+- Modify: `app/src/main/java/com/disastermesh/a/service/MeshForegroundService.kt` (transport preference order)
+- Test: `app/src/androidTest/java/com/disastermesh/a/transport/wifiaware/WifiAwareTransportTest.kt`
+- Test: `app/src/androidTest/java/com/disastermesh/a/service/TransportPreferenceTest.kt`
+
+**Interfaces:**
+- Consumes: `Transport` interface (Task 6), `MessageEnvelope.encode()/decode()` (Task 3).
+- Produces:
+  - `class WifiAwareTransport(context: Context) : Transport` — uses
+    `WifiAwareManager`/`WifiAwareSession` for publish/subscribe-based peer
+    discovery and small-message exchange, falling back gracefully
+    (`isAvailable(): Boolean`) on devices/chipsets without Wi-Fi Aware
+    support (per the Technical Requirement note that Aware needs API 26+
+    and hardware support, unlike Wi-Fi Direct which is more universal).
+  - Modified transport-selection logic in `MeshForegroundService`:
+    prefer `WifiAwareTransport` when available for peer discovery and
+    payloads under a size threshold (left to the builder, e.g. 2KB);
+    use `WifiDirectTransport` (Task 7) only above that threshold or when
+    Wi-Fi Aware isn't available on the device.
+
+- [ ] **Step 1: Write a failing instrumented test that two devices discover each other via Wi-Fi Aware and exchange a small envelope**
+
+```kotlin
+@Test fun `envelope sent over wifi aware is received intact`() {
+    // Two devices open matching publish/subscribe Wi-Fi Aware sessions,
+    // one sends an encoded MessageEnvelope over the resulting link, the
+    // other's onEnvelopeReceived callback fires with an equal envelope.
+}
+```
+
+Run: `./gradlew connectedDebugAndroidTest --tests "*.WifiAwareTransportTest"`
+Expected: FAIL — `WifiAwareTransport` unresolved.
+
+- [ ] **Step 2: Implement `WifiAwareTransport`** using `WifiAwareManager.attach`, `PublishConfig`/`SubscribeConfig` for discovery, and `WifiAwareSession`'s messaging API for small payloads.
+
+- [ ] **Step 3: Run test to verify it passes**
+
+Run: `./gradlew connectedDebugAndroidTest --tests "*.WifiAwareTransportTest"`
+Expected: PASS (requires two Wi-Fi Aware-capable test devices)
+
+- [ ] **Step 4: Write a failing test for the transport-preference rule**
+
+```kotlin
+@Test fun `small payload to a peer reachable by both prefers WifiAware over WifiDirect`() {
+    // With both transports available and a peer reachable on both, send
+    // a small (under-threshold) message and assert WifiAwareTransport's
+    // send() was called, WifiDirectTransport's was not.
+}
+
+@Test fun `large payload falls back to WifiDirect even when WifiAware is available`() {
+    // Same setup, a payload over the size threshold: assert
+    // WifiDirectTransport's send() was called instead.
+}
+```
+
+Run: `./gradlew connectedDebugAndroidTest --tests "*.TransportPreferenceTest"`
+Expected: FAIL
+
+- [ ] **Step 5: Implement the preference logic in `MeshForegroundService`.**
+
+- [ ] **Step 6: Run tests to verify they pass**
+
+Run: `./gradlew connectedDebugAndroidTest --tests "*.TransportPreferenceTest"`
+Expected: PASS
+
+- [ ] **Step 7: Commit**
+
+```bash
+git add app/src/main/java/com/disastermesh/a/transport/wifiaware/ app/src/main/java/com/disastermesh/a/service/MeshForegroundService.kt app/src/androidTest/java/com/disastermesh/a/transport/wifiaware/ app/src/androidTest/java/com/disastermesh/a/service/TransportPreferenceTest.kt
+git commit -m "feat: add Wi-Fi Aware transport, preferred over Wi-Fi Direct for discovery/small messages"
+```
+
+---
+
+### Task 14: Ultrasonic discovery handshake (beacon only, never a message channel)
+
+**Files:**
+- Create: `app/src/main/java/com/disastermesh/a/transport/ultrasonic/UltrasonicHandshakeCodec.kt`
+- Create: `app/src/main/java/com/disastermesh/a/transport/ultrasonic/UltrasonicHandshakeTransport.kt`
+- Modify: `app/src/main/java/com/disastermesh/a/ui/PeerListScreen.kt` (show peers found via ultrasonic handshake before their BLE/Wi-Fi link completes)
+- Test: `app/src/test/java/com/disastermesh/a/transport/ultrasonic/UltrasonicHandshakeCodecTest.kt`
+- Test: `app/src/androidTest/java/com/disastermesh/a/transport/ultrasonic/UltrasonicHandshakeTransportTest.kt`
+
+**Interfaces:**
+- Consumes: `CryptoPrimitives` (Task 1) for the public-key fingerprint.
+- Produces:
+  - `object UltrasonicHandshakeCodec`:
+    - `fun encodeBeacon(publicKeyFingerprint: ByteArray /* 8 bytes */): ShortArray` (PCM samples for a near-ultrasonic 18.5-20kHz chirp encoding just the fingerprint, within the 10-100bps budget — not a full envelope).
+    - `fun decodeBeacon(samples: ShortArray): ByteArray?` (returns the 8-byte fingerprint if a valid chirp is detected, `null` otherwise).
+  - `class UltrasonicHandshakeTransport(context: Context)`:
+    - `fun startBeaconing(publicKeyFingerprint: ByteArray)` — periodically
+      (duty-cycled, not continuous, per the resource-efficiency
+      constraint) plays the encoded chirp via `AudioTrack`.
+    - `fun startListening(onFingerprintHeard: (ByteArray) -> Unit)` — uses
+      `AudioRecord` to listen for and decode chirps from nearby devices.
+    - This transport never implements `Transport` and never carries a
+      `MessageEnvelope` — it only ever bootstraps a BLE/Wi-Fi Aware
+      connection attempt once a fingerprint is heard, matching the design
+      decision that ultrasonic bandwidth (10-100bps) is too low for real
+      messages.
+
+- [ ] **Step 1: Write failing unit tests for the codec (pure DSP logic, no audio hardware needed)**
+
+```kotlin
+@Test fun `encoding then decoding a fingerprint returns the original bytes`() {
+    val fingerprint = ByteArray(8) { it.toByte() }
+    val samples = UltrasonicHandshakeCodec.encodeBeacon(fingerprint)
+    assertThat(UltrasonicHandshakeCodec.decodeBeacon(samples)).isEqualTo(fingerprint)
+}
+
+@Test fun `decoding silence or noise returns null, not a false match`() {
+    val silence = ShortArray(4096) { 0 }
+    assertThat(UltrasonicHandshakeCodec.decodeBeacon(silence)).isNull()
+}
+```
+
+- [ ] **Step 2: Run tests to verify they fail**
+
+Run: `./gradlew testDebugUnitTest --tests "*.UltrasonicHandshakeCodecTest"`
+Expected: FAIL
+
+- [ ] **Step 3: Implement `UltrasonicHandshakeCodec`** using a simple FSK (frequency-shift keying) scheme within the 18.5-20kHz band, matching the near-ultrasonic approach cited in the signal-capabilities research (reliable at 2m, often 10m indoors, ~10-100bps) — sufficient for an 8-byte fingerprint over a few seconds.
+
+- [ ] **Step 4: Run tests to verify they pass**
+
+Run: `./gradlew testDebugUnitTest --tests "*.UltrasonicHandshakeCodecTest"`
+Expected: PASS
+
+- [ ] **Step 5: Write a failing instrumented test that a beaconing device's fingerprint is heard by a listening device and triggers a connection attempt**
+
+```kotlin
+@Test fun `a heard fingerprint triggers a BLE/WifiAware connection attempt to that peer`() {
+    // Device A starts beaconing its fingerprint; Device B starts
+    // listening. Assert B's onFingerprintHeard fires with A's exact
+    // fingerprint, and that this is wired to attempt a normal
+    // BLE/WifiAware handshake with that peer (not a message send).
+}
+```
+
+Run: `./gradlew connectedDebugAndroidTest --tests "*.UltrasonicHandshakeTransportTest"`
+Expected: FAIL
+
+- [ ] **Step 6: Implement `UltrasonicHandshakeTransport`**, duty-cycled (e.g. a short chirp burst every N seconds, not continuous playback/listening) per the resource-efficiency constraint, wired in `MeshForegroundService` to attempt a normal connection once a fingerprint is heard.
+
+- [ ] **Step 7: Run test to verify it passes**
+
+Run: `./gradlew connectedDebugAndroidTest --tests "*.UltrasonicHandshakeTransportTest"`
+Expected: PASS
+
+- [ ] **Step 8: Update `PeerListScreen`** to show a peer discovered via ultrasonic handshake as "connecting…" until its BLE/Wi-Fi Aware link completes, per the UI test from Task 12 extended with this case.
+
+- [ ] **Step 9: Commit**
+
+```bash
+git add app/src/main/java/com/disastermesh/a/transport/ultrasonic/ app/src/main/java/com/disastermesh/a/ui/PeerListScreen.kt app/src/test/java/com/disastermesh/a/transport/ultrasonic/ app/src/androidTest/java/com/disastermesh/a/transport/ultrasonic/
+git commit -m "feat: add ultrasonic discovery handshake (beacon-only, bootstraps BLE/Wi-Fi Aware)"
 ```

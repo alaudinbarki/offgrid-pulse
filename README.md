@@ -56,7 +56,13 @@ fallback that always works.
 ```
 
 - **Transports:** Bluetooth LE (always-on fallback, dual central/peripheral
-  role) and Wi-Fi Direct/Aware (higher-throughput, used opportunistically).
+  role); Wi-Fi Aware (NAN), preferred for discovery and small messages
+  since it's lower-power than forming a full Wi-Fi Direct group; Wi-Fi
+  Direct, used only for payloads large enough that its higher throughput
+  is worth the heavier connection; and an optional ultrasonic chirp that
+  only ever carries a device's public-key fingerprint (never a message —
+  ultrasonic bandwidth is ~10-100bps, far too low for real chat) to
+  bootstrap first contact when BLE/Wi-Fi haven't found a peer yet.
 - **Encryption:** [Noise Protocol Framework](https://noiseprotocol.org/) —
   `Noise_XX` for live 1:1 sessions (mutual authentication + forward
   secrecy), `Noise_X` for one-way store-and-forward messages. No phone
@@ -95,7 +101,7 @@ app/src/main/java/com/disastermesh/a/
   crypto/      Noise Protocol handshake + primitives (X25519, ChaCha20-Poly1305)
   protocol/    Wire format for messages (envelope encode/decode)
   mesh/        Relay routing (dedupe, TTL) + bounded store-and-forward
-  transport/   BLE and Wi-Fi Direct transports
+  transport/   BLE, Wi-Fi Aware, Wi-Fi Direct, and ultrasonic discovery-beacon transports
   channel/     Passphrase-derived channel keys
   sos/         SOS beacon (capped, backoff rebroadcast)
   receipts/    Delivery receipt tracking
@@ -112,6 +118,8 @@ app/src/main/java/com/disastermesh/a/
 - [ ] Channels, SOS beacon, delivery receipts (Tasks 8-10)
 - [ ] Foreground service + battery/memory profiling (Task 11)
 - [ ] UI (Task 12)
+- [ ] Wi-Fi Aware transport, preferred over Wi-Fi Direct for discovery (Task 13)
+- [ ] Ultrasonic discovery handshake (Task 14)
 
 Follow progress in the [implementation plan](docs/superpowers/plans/2026-12-09-app-a-ble-wifi-mesh.md) and open issues.
 
