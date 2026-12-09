@@ -48,6 +48,36 @@ class MeshRouterTest {
     }
 
     @Test
+    fun `relayed envelope keeps its original recipientId`() {
+        val relayed = mutableListOf<MessageEnvelope>()
+        val router = MeshRouter(randomBytes(32), onDeliverLocally = {}, onRelay = { relayed.add(it) })
+        val recipient = randomBytes(32)
+        val envelope = MessageEnvelope(randomBytes(16), MessageType.DATA, 3, randomBytes(32), "x".toByteArray(), recipientId = recipient)
+        router.handleIncoming(envelope)
+        assertThat(relayed.single().recipientId).isEqualTo(recipient)
+    }
+
+    @Test
+    fun `envelope addressed to someone else is relayed but not delivered locally`() {
+        val delivered = mutableListOf<MessageEnvelope>()
+        val localId = randomBytes(32)
+        val router = MeshRouter(localId, onDeliverLocally = { delivered.add(it) }, onRelay = {})
+        val envelope = MessageEnvelope(randomBytes(16), MessageType.DATA, 3, randomBytes(32), "x".toByteArray(), recipientId = randomBytes(32))
+        router.handleIncoming(envelope)
+        assertThat(delivered).isEmpty()
+    }
+
+    @Test
+    fun `envelope addressed to the local node is delivered locally`() {
+        val delivered = mutableListOf<MessageEnvelope>()
+        val localId = randomBytes(32)
+        val router = MeshRouter(localId, onDeliverLocally = { delivered.add(it) }, onRelay = {})
+        val envelope = MessageEnvelope(randomBytes(16), MessageType.DATA, 3, randomBytes(32), "x".toByteArray(), recipientId = localId)
+        router.handleIncoming(envelope)
+        assertThat(delivered).containsExactly(envelope)
+    }
+
+    @Test
     fun `send records the envelope as seen and relays it`() {
         val relayed = mutableListOf<MessageEnvelope>()
         val router = MeshRouter(randomBytes(32), onDeliverLocally = {}, onRelay = { relayed.add(it) })
