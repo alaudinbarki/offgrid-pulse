@@ -8,7 +8,7 @@ import com.disastermesh.a.protocol.MessageEnvelope
  * a multi-day outage (resource-efficiency constraint from the spec).
  */
 class MeshRouter(
-    private val localSenderId: ByteArray,
+    val localSenderId: ByteArray,
     private val onDeliverLocally: (MessageEnvelope) -> Unit,
     private val onRelay: (MessageEnvelope) -> Unit,
     private val maxSeenEntries: Int = 10_000,
